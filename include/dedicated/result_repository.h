@@ -22,5 +22,7 @@ public:
     // 从文件加载结果。
     // 文件打不开、文件头不合法、版本不支持：抛 std::runtime_error。
     // 数据行格式有误：跳过该行并计入 skippedLineCount，不崩溃。
+    // 重复组号、缺少文件的组、声明文件数与实际 FILE 行数不符的组：整组丢弃并计 1 行。
+    // 汇总字段（totalSize / reclaimable）按实际文件重新计算，不信任文件中的值。
     LoadOutcome load(const std::filesystem::path& filePath) const;
 };

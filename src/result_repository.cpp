@@ -115,7 +115,7 @@ void ResultRepository::save(const DedupResult& result, const std::filesystem::pa
 
 LoadOutcome ResultRepository::load(const std::filesystem::path& filePath) const
 {
-    std::ifstream in(filePath);
+    std::ifstream in(filePath, std::ios::binary);
     if (!in)
     {
         throw std::runtime_error("无法打开结果文件: " + filePath.u8string());
@@ -147,6 +147,7 @@ LoadOutcome ResultRepository::load(const std::filesystem::path& filePath) const
     LoadOutcome outcome;
     DedupResult& data = outcome.data;
     std::unordered_map<std::size_t, std::size_t> groupIndexByNo;   // 组号 -> 在 data.groups 中的下标
+    std::vector<std::size_t> expectedFileCounts;                   // 与 data.groups 一一对应的声明文件数
 
     while (std::getline(in, line))
     {
@@ -161,7 +162,7 @@ LoadOutcome ResultRepository::load(const std::filesystem::path& filePath) const
 
         if (type == "SCAN_DIR")
         {
-            if (cols.size() != 2)
+            if (cols.size() != 2 || cols[1].empty())
             {
                 ++outcome.skippedLineCount;
                 continue;
@@ -189,27 +190,39 @@ LoadOutcome ResultRepository::load(const std::filesystem::path& filePath) const
             if (cols.size() != 6 ||
                 !parseUint(cols[1], no) || !parseUint(cols[2], singleSize) ||
                 !parseUint(cols[3], totalSize) || !parseUint(cols[4], reclaimable) ||
-                !parseUint(cols[5], fileCount))
+                !parseUint(cols[5], fileCount) || fileCount < 2)
             {
                 ++outcome.skippedLineCount;
                 continue;
             }
 
+            const std::size_t groupNo = static_cast<std::size_t>(no);
+            if (groupIndexByNo.find(groupNo) != groupIndexByNo.end())
+            {
+                ++outcome.skippedLineCount;   // 重复组号视为坏行
+                continue;
+            }
+
             DuplicateGroup group;
-            group.groupNo = static_cast<std::size_t>(no);
+            group.groupNo = groupNo;
             group.singleSize = singleSize;
+            // totalSize / reclaimable 暂存，收尾时按实际文件重算
             group.totalSize = totalSize;
             group.reclaimable = reclaimable;
-            group.files.reserve(static_cast<std::size_t>(fileCount));
 
-            groupIndexByNo[group.groupNo] = data.groups.size();
+            // 不信任未校验的文件数，避免畸形数据导致巨额预分配
+            constexpr std::uintmax_t kMaxReserve = 4096;
+            group.files.reserve(static_cast<std::size_t>(fileCount < kMaxReserve ? fileCount : kMaxReserve));
+
+            groupIndexByNo[groupNo] = data.groups.size();
+            expectedFileCounts.push_back(static_cast<std::size_t>(fileCount));
             data.groups.push_back(std::move(group));
         }
         else if (type == "FILE")
         {
             // FILE \t groupNo \t path
             std::uintmax_t no = 0;
-            if (cols.size() != 3 || !parseUint(cols[1], no))
+            if (cols.size() != 3 || !parseUint(cols[1], no) || cols[2].empty())
             {
                 ++outcome.skippedLineCount;
                 continue;
@@ -228,6 +241,28 @@ LoadOutcome ResultRepository::load(const std::filesystem::path& filePath) const
             ++outcome.skippedLineCount;
         }
     }
+
+    // 收尾校验：文件数不完整或缺文件的组整组丢弃，并计 1 行坏数据；
+    // 汇总字段按实际文件数据重新计算，不信任文件里的值。
+    std::vector<DuplicateGroup> validGroups;
+    validGroups.reserve(data.groups.size());
+    for (std::size_t i = 0; i < data.groups.size(); ++i)
+    {
+        DuplicateGroup& group = data.groups[i];
+        const bool countMatches = i < expectedFileCounts.size() &&
+            group.files.size() == expectedFileCounts[i];
+        if (!countMatches || group.files.size() < 2)
+        {
+            ++outcome.skippedLineCount;
+            continue;
+        }
+
+        const std::uintmax_t fileCount = static_cast<std::uintmax_t>(group.files.size());
+        group.totalSize = group.singleSize * fileCount;
+        group.reclaimable = group.singleSize * (fileCount - 1);
+        validGroups.push_back(std::move(group));
+    }
+    data.groups = std::move(validGroups);
 
     return outcome;
 }
