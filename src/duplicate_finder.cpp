@@ -4,7 +4,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <exception>
 #include <fstream>
+#include <string>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -78,8 +80,17 @@ std::vector<FileGroup> DuplicateFinder::groupBySize(const std::vector<FileEntry>
     return groups;
 }
 
-std::vector<DuplicateGroup> DuplicateFinder::findDuplicates(const std::vector<FileEntry>& files) const
+std::vector<DuplicateGroup> DuplicateFinder::findDuplicates(const std::vector<FileEntry>& files,
+                                                            std::vector<std::string>* warnings) const
 {
+    auto addWarning = [warnings](const std::string& message)
+    {
+        if (warnings != nullptr)
+        {
+            warnings->push_back(message);
+        }
+    };
+
     const HashCalculator hasher;
     std::vector<DuplicateGroup> result;
     std::size_t nextGroupNo = 1;
@@ -93,7 +104,15 @@ std::vector<DuplicateGroup> DuplicateFinder::findDuplicates(const std::vector<Fi
         hashed.reserve(sizeGroup.size());
         for (std::size_t i = 0; i < sizeGroup.size(); ++i)
         {
-            hashed.emplace_back(hasher.compute(sizeGroup[i].path), i);
+            try
+            {
+                hashed.emplace_back(hasher.compute(sizeGroup[i].path), i);
+            }
+            catch (const std::exception& ex)
+            {
+                // 单个文件读不了：跳过该文件，继续处理其余文件
+                addWarning(ex.what());
+            }
         }
 
         std::sort(hashed.begin(), hashed.end(),
@@ -121,16 +140,27 @@ std::vector<DuplicateGroup> DuplicateFinder::findDuplicates(const std::vector<Fi
                 {
                     const std::size_t fileIndex = it->second;
                     bool placed = false;
+                    bool comparisonFailed = false;
                     for (auto& sub : subgroups)
                     {
-                        if (filesEqual(sizeGroup[fileIndex].path, sizeGroup[sub.front()].path))
+                        try
                         {
-                            sub.push_back(fileIndex);
-                            placed = true;
+                            if (filesEqual(sizeGroup[fileIndex].path, sizeGroup[sub.front()].path))
+                            {
+                                sub.push_back(fileIndex);
+                                placed = true;
+                                break;
+                            }
+                        }
+                        catch (const std::exception& ex)
+                        {
+                            // 单个文件无法打开/比较：跳过该文件并记为警告
+                            addWarning(ex.what());
+                            comparisonFailed = true;
                             break;
                         }
                     }
-                    if (!placed)
+                    if (!placed && !comparisonFailed)
                     {
                         subgroups.push_back({ fileIndex });
                     }

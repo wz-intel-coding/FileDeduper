@@ -5,8 +5,17 @@
 
 namespace fs = std::filesystem;
 
-std::vector<FileEntry> FileScanner::scan(const fs::path& directory) const
+std::vector<FileEntry> FileScanner::scan(const fs::path& directory,
+                                         std::vector<std::string>* warnings) const
 {
+    auto addWarning = [warnings](const std::string& message)
+    {
+        if (warnings != nullptr)
+        {
+            warnings->push_back(message);
+        }
+    };
+
     if (directory.empty())
     {
         throw std::invalid_argument("扫描目录不能为空");
@@ -43,22 +52,38 @@ std::vector<FileEntry> FileScanner::scan(const fs::path& directory) const
 
         std::error_code entryEc;
         const bool isSymlink = entry.is_symlink(entryEc);
-        const bool isRegular = !entryEc && !isSymlink && entry.is_regular_file(entryEc);
-
-        if (isRegular && !entryEc)
+        if (entryEc)
         {
-            const auto size = entry.file_size(entryEc);
-            if (!entryEc)
+            addWarning("无法读取文件类型，已跳过: " + entry.path().u8string() + " (" + entryEc.message() + ")");
+        }
+        else if (!isSymlink)
+        {
+            const bool isRegular = entry.is_regular_file(entryEc);
+            if (entryEc)
             {
-                files.push_back(FileEntry{ entry.path(), size });
+                addWarning("无法读取文件类型，已跳过: " + entry.path().u8string() + " (" + entryEc.message() + ")");
+            }
+            else if (isRegular)
+            {
+                const auto size = entry.file_size(entryEc);
+                if (entryEc)
+                {
+                    addWarning("无法读取文件大小，已跳过: " + entry.path().u8string() + " (" + entryEc.message() + ")");
+                }
+                else
+                {
+                    files.push_back(FileEntry{ entry.path(), size });
+                }
             }
         }
-        // entryEc != 0 或不是普通文件：跳过该项，不中断整体扫描
+        // 符号链接、目录：按设计跳过
 
         it.increment(ec);
         if (ec)
         {
-            ec.clear(); // 单个子项出错，清掉错误码继续
+            // 递增失败后迭代器可能已到末尾，不能假设清掉错误码就能继续
+            addWarning("遍历目录出错，扫描结果可能不完整: " + ec.message());
+            break;
         }
     }
 

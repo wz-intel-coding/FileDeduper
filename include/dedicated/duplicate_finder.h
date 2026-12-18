@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "file_entry.h"
@@ -30,5 +31,8 @@ public:
 
     // 完整判定：大小相同 -> 哈希相同 -> 逐字节确认，返回所有真正的重复组。
     // 组编号从 1 开始；不修改传入的 files。
-    std::vector<DuplicateGroup> findDuplicates(const std::vector<FileEntry>& files) const;
+    // 单个文件读取/比较失败时跳过该文件并继续，不中断整体；
+    // 若提供 warnings，每条跳过原因会追加到 *warnings。
+    std::vector<DuplicateGroup> findDuplicates(const std::vector<FileEntry>& files,
+                                               std::vector<std::string>* warnings = nullptr) const;
 };
