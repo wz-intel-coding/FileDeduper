@@ -11,6 +11,7 @@ add_library(FileDeduperCore STATIC
     src/file_scanner.cpp
     src/duplicate_finder.cpp
     src/hash_calculator.cpp
+    src/file_mover.cpp
     src/command_line.cpp
     src/reporter.cpp
     src/result_repository.cpp
