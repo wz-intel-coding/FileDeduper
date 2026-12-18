@@ -21,7 +21,9 @@ class CommandLine
 {
 public:
     // 解析 argc/argv（argv[0] 是程序名，不参与解析）。
-    // 参数非法时抛出 std::invalid_argument，消息写明原因。
+    // --help / -h 优先：出现即返回 showHelp，不校验其余参数。
+    // 参数非法（未知选项、缺值、空值、选项值像选项、重复的值选项、非法组合）时
+    // 抛出 std::invalid_argument，消息写明原因。
     CommandLineOptions parse(int argc, char* argv[]) const;
 
     // 返回帮助文本
