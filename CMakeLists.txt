@@ -30,3 +30,9 @@ add_executable(FileDeduper
 )
 
 target_link_libraries(FileDeduper PRIVATE FileDeduperCore)
+
+# 单元测试：ctest --test-dir build -C Debug --output-on-failure
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
