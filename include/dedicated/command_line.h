@@ -1,4 +1,5 @@
-﻿#pragma once
+﻿// command_line.h
+#pragma once
 
 #include <filesystem>
 #include <optional>
@@ -9,6 +10,8 @@ struct CommandLineOptions
 {
     std::filesystem::path scanDir;                  // --dir <目录>
     std::optional<std::filesystem::path> moveDir;   // --move <备份目录>
+    std::optional<std::filesystem::path> savePath;  // --save <结果文件>
+    std::optional<std::filesystem::path> loadPath;  // --load <结果文件>
     bool dryRun = true;                             // true = 只预览，不改动磁盘
     bool showHelp = false;                          // --help / -h
 };

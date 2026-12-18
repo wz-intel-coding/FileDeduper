@@ -6,13 +6,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# 核心逻辑编成静态库：扫描、查重、哈希、命令行、报告
+# 核心逻辑编成静态库：扫描、查重、哈希、命令行、报告、结果存取
 add_library(FileDeduperCore STATIC
     src/file_scanner.cpp
     src/duplicate_finder.cpp
     src/hash_calculator.cpp
     src/command_line.cpp
     src/reporter.cpp
+    src/result_repository.cpp
 )
 
 target_include_directories(FileDeduperCore PUBLIC
