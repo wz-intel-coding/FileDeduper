@@ -20,6 +20,7 @@
 #include "file_scanner.h"
 #include "reporter.h"
 #include "result_repository.h"
+#include "version.h"
 
 namespace
 {
@@ -139,6 +140,12 @@ int main(int argc, char* argv[])
     if (options.showHelp)
     {
         std::cout << CommandLine::helpText();
+        return 0;
+    }
+
+    if (options.showVersion)
+    {
+        std::cout << "FileDeduper " << kFileDeduperVersion << '\n';
         return 0;
     }
 

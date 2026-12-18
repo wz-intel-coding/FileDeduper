@@ -10,3 +10,6 @@ CMakeUserPresets.json
 
 # 本地工作区数据
 .workbuddy/
+
+# 发布打包产物（上传到 GitHub Releases，不提交进仓库）
+dist/

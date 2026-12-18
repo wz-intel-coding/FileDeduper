@@ -83,6 +83,18 @@ int main()
     const CommandLineOptions helpLater = parseArgs({ "--dir", "--weird", "-h" });
     CHECK(helpLater.showHelp);
     CHECK(CommandLine::helpText().find("--move") != std::string::npos);
+    CHECK(CommandLine::helpText().find("--threads") != std::string::npos);
+    CHECK(CommandLine::helpText().find("--version") != std::string::npos);
+
+    // --version：单独或与其他参数混用时直接输出版本；--help 优先于 --version
+    const CommandLineOptions versionOnly = parseArgs({ "--version" });
+    CHECK(versionOnly.showVersion);
+    CHECK(!versionOnly.showHelp);
+    const CommandLineOptions versionFirst = parseArgs({ "--version", "--unknown" });
+    CHECK(versionFirst.showVersion);
+    const CommandLineOptions helpBeatsVersion = parseArgs({ "--version", "--help" });
+    CHECK(helpBeatsVersion.showHelp);
+    CHECK(!helpBeatsVersion.showVersion);
 
     // 非法参数
     CHECK(throwsInvalid([] { (void)parseArgs({}); }));

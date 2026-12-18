@@ -44,6 +44,7 @@
 #include "file_mover.h"
 #include "move_thread.h"
 #include "scan_thread.h"
+#include "version.h"
 
 namespace
 {
@@ -127,7 +128,7 @@ QString MainWindow::toQString(const std::filesystem::path& path)
 
 void MainWindow::buildUi()
 {
-    setWindowTitle("FileDeduper 文件查重");
+    setWindowTitle(QString("FileDeduper 文件查重 v%1").arg(QString::fromLatin1(kFileDeduperVersion)));
     setMinimumSize(980, 700);
     resize(1080, 780);
     setAcceptDrops(true);

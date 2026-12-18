@@ -19,6 +19,9 @@
 - **进度与取消**：`DedupOptions`、`CancelToken`、`ProgressInfo/ProgressCallback`（`dedup_options.h`）；进度在锁内递增，回调不并发、单调递增
 - 命令行新增 `--threads <N>`（0/省略 = 自动，上限 8）；扫描期间 Ctrl+C 可取消，退出码 130
 - 新增 `scripts/deploy_gui.ps1`（`windeployqt` 部署 + 附带许可文件）
+- 新增 `scripts/package_release.py`：一键构建 Release、部署 Qt 运行库与中文翻译、复制文档/许可并生成 `dist/FileDeduper-2.0.0-win64.zip` 及 `.sha256`
+- 新增应用图标 `resources/app.*`、Windows 版本资源（`app.rc` / `cli.rc`）与 PerMonitorV2 DPI / 长路径清单；GUI 加载 Qt 中文翻译
+- 新增 CLI `--version`，GUI 标题显示版本号（`version.h`）
 - 新增 `docs/性能基准.md`、`docs/第三方许可说明.md`、`LICENSES/Qt-LICENSE.txt`
 - 测试增至 8 个：新增 `test_parallel_pipeline`（线程确定性/快速指纹/进度/取消/线程池）与 `test_gui_smoke`（Qt 离屏真实扫描、统计、筛选）
 

@@ -66,6 +66,17 @@ CommandLineOptions CommandLine::parse(int argc, char* argv[]) const
         }
     }
 
+    // 其次 --version：只要出现就打印版本，不校验其余参数
+    for (int i = 1; i < argc; ++i)
+    {
+        const std::string arg = argv[i];
+        if (arg == "--version")
+        {
+            options.showVersion = true;
+            return options;
+        }
+    }
+
     bool sawDir = false;
     bool sawMove = false;
     bool sawSave = false;
@@ -172,6 +183,7 @@ std::string CommandLine::helpText()
         "用法:\n"
         "  FileDeduper --dir <目录> [--dry-run] [--threads <N>] [--save <结果文件>] [--move <备份目录>]\n"
         "  FileDeduper --load <结果文件>\n"
+        "  FileDeduper --version\n"
         "  FileDeduper --help\n"
         "\n"
         "选项:\n"
@@ -183,6 +195,7 @@ std::string CommandLine::helpText()
         "                      保留相对扫描目录的路径，重名自动加序号，不覆盖已有文件\n"
         "  --save <结果文件>   把本次扫描结果保存到文件，之后可用 --load 直接查看\n"
         "  --load <结果文件>   加载之前保存的结果文件并显示报告（不重新扫描）\n"
+        "  --version           显示版本号并退出\n"
         "  --help, -h          显示本帮助并退出\n"
         "\n"
         "退出码:\n"

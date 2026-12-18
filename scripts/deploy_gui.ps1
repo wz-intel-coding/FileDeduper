@@ -19,7 +19,7 @@ if (-not (Test-Path $windeployqt)) {
     throw "未找到 $windeployqt，请通过 -QtBin 指定 Qt 的 bin 目录。"
 }
 
-& $windeployqt --release --no-translations (Join-Path $BuildDir "FileDeduperGui.exe")
+& $windeployqt --release --translations zh_CN (Join-Path $BuildDir "FileDeduperGui.exe")
 
 $licenseDir = Join-Path $PSScriptRoot "..\LICENSES"
 if (Test-Path $licenseDir) {
