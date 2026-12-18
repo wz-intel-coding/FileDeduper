@@ -10,6 +10,10 @@ add_executable(FileDeduper
     src/main.cpp
 )
 
+target_sources(FileDeduper PRIVATE
+    src/file_scanner.cpp
+)
+
 if(MSVC)
     target_compile_options(FileDeduper PRIVATE /utf-8)
 endif()
