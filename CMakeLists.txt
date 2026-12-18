@@ -6,19 +6,25 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_executable(FileDeduper
-    src/main.cpp
-)
-
-target_sources(FileDeduper PRIVATE
+# 核心逻辑编成静态库：扫描、查重、哈希、命令行、报告
+add_library(FileDeduperCore STATIC
     src/file_scanner.cpp
     src/duplicate_finder.cpp
+    src/hash_calculator.cpp
+    src/command_line.cpp
+    src/reporter.cpp
 )
 
-target_include_directories(FileDeduper PRIVATE
+target_include_directories(FileDeduperCore PUBLIC
     include/dedicated
 )
 
 if(MSVC)
-    target_compile_options(FileDeduper PRIVATE /utf-8)
+    target_compile_options(FileDeduperCore PUBLIC /utf-8 /W4)
 endif()
+
+add_executable(FileDeduper
+    src/main.cpp
+)
+
+target_link_libraries(FileDeduper PRIVATE FileDeduperCore)

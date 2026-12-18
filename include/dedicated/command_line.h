@@ -1,0 +1,26 @@
+﻿#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <string>
+
+// 命令行解析结果
+struct CommandLineOptions
+{
+    std::filesystem::path scanDir;                  // --dir <目录>
+    std::optional<std::filesystem::path> moveDir;   // --move <备份目录>
+    bool dryRun = true;                             // true = 只预览，不改动磁盘
+    bool showHelp = false;                          // --help / -h
+};
+
+// 负责解析命令行参数并生成帮助文本，不调用任何业务模块。
+class CommandLine
+{
+public:
+    // 解析 argc/argv（argv[0] 是程序名，不参与解析）。
+    // 参数非法时抛出 std::invalid_argument，消息写明原因。
+    CommandLineOptions parse(int argc, char* argv[]) const;
+
+    // 返回帮助文本
+    static std::string helpText();
+};

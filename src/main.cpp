@@ -2,6 +2,7 @@
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <stdexcept>
 #include <vector>
 
 #ifdef _WIN32
@@ -9,38 +10,52 @@
 #include <windows.h>
 #endif
 
+#include "command_line.h"
 #include "duplicate_finder.h"
 #include "file_scanner.h"
+#include "reporter.h"
 
-int main()
+int main(int argc, char* argv[])
 {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
 #endif
 
-    // 阶段 2 仍临时写死测试目录，阶段 4 换成 --dir 参数
-    const std::filesystem::path scanDir =
-        R"(D:\Document\VSProject\VisualStudio2026\FileDeduper\data\sample)";
+    const CommandLine commandLine;
+    CommandLineOptions options;
+
+    try
+    {
+        options = commandLine.parse(argc, argv);
+    }
+    catch (const std::invalid_argument& ex)
+    {
+        std::cerr << "参数错误: " << ex.what() << "\n\n" << CommandLine::helpText();
+        return 2;
+    }
+
+    if (options.showHelp)
+    {
+        std::cout << CommandLine::helpText();
+        return 0;
+    }
 
     try
     {
         const FileScanner scanner;
-        const std::vector<FileEntry> files = scanner.scan(scanDir);
-        std::cout << "共扫描到 " << files.size() << " 个普通文件\n";
+        const std::vector<FileEntry> files = scanner.scan(options.scanDir);
 
         const DuplicateFinder finder;
-        const std::vector<FileGroup> groups = finder.groupBySize(files);
+        const std::vector<DuplicateGroup> groups = finder.findDuplicates(files);
 
-        std::cout << "按大小粗筛，得到 " << groups.size() << " 个候选组:\n";
-        std::size_t groupNo = 1;
-        for (const FileGroup& group : groups)
+        std::cout << "扫描目录: " << options.scanDir.u8string() << '\n';
+
+        const Reporter reporter;
+        reporter.print(groups, files.size(), std::cout);
+
+        if (options.moveDir.has_value() && !options.dryRun)
         {
-            std::cout << "候选组 " << groupNo++ << "（" << group.front().size << " 字节，"
-                << group.size() << " 个文件）:\n";
-            for (const FileEntry& file : group)
-            {
-                std::cout << "  " << file.path.u8string() << '\n';
-            }
+            std::cerr << "提示: --move 的移动逻辑将在阶段 6 实现，本次仅输出报告。\n";
         }
     }
     catch (const std::exception& ex)
