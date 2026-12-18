@@ -1,5 +1,4 @@
-﻿@'
-# 构建产物
+﻿# 构建产物
 build/
 out/
 cmake-build-*/
@@ -8,4 +7,6 @@ cmake-build-*/
 .vs/
 *.user
 CMakeUserPresets.json
-'@ | Set-Content -LiteralPath .gitignore -Encoding utf8
+
+# 本地工作区数据
+.workbuddy/
