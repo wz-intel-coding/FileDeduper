@@ -12,6 +12,11 @@ add_executable(FileDeduper
 
 target_sources(FileDeduper PRIVATE
     src/file_scanner.cpp
+    src/duplicate_finder.cpp
+)
+
+target_include_directories(FileDeduper PRIVATE
+    include/dedicated
 )
 
 if(MSVC)
