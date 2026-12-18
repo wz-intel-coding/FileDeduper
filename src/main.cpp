@@ -1,4 +1,5 @@
-﻿#include <cstddef>
+﻿#include <atomic>
+#include <cstddef>
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -12,6 +13,7 @@
 #endif
 
 #include "command_line.h"
+#include "dedup_options.h"
 #include "dedup_result.h"
 #include "duplicate_finder.h"
 #include "file_mover.h"
@@ -21,6 +23,51 @@
 
 namespace
 {
+#ifdef _WIN32
+    std::atomic<CancelToken*> g_activeCancel{ nullptr };
+
+    BOOL WINAPI onConsoleCtrl(DWORD ctrlType)
+    {
+        if (ctrlType == CTRL_C_EVENT || ctrlType == CTRL_BREAK_EVENT)
+        {
+            CancelToken* token = g_activeCancel.load();
+            if (token != nullptr)
+            {
+                token->cancel();
+            }
+            return TRUE;
+        }
+        return FALSE;
+    }
+#endif
+
+    // 扫描期间把取消令牌注册给 Ctrl+C 处理器，离开作用域自动注销
+    class ActiveCancelScope
+    {
+    public:
+        explicit ActiveCancelScope(CancelToken& token) : token_(&token)
+        {
+#ifdef _WIN32
+            g_activeCancel.store(token_);
+#else
+            (void)token_;
+#endif
+        }
+
+        ~ActiveCancelScope()
+        {
+#ifdef _WIN32
+            g_activeCancel.store(nullptr);
+#endif
+        }
+
+        ActiveCancelScope(const ActiveCancelScope&) = delete;
+        ActiveCancelScope& operator=(const ActiveCancelScope&) = delete;
+
+    private:
+        CancelToken* token_ = nullptr;
+    };
+
     void printWarnings(const std::vector<std::string>& warnings)
     {
         for (const std::string& warning : warnings)
@@ -73,6 +120,7 @@ int main(int argc, char* argv[])
 {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCtrlHandler(onConsoleCtrl, TRUE);
 #endif
 
     const CommandLine commandLine;
@@ -122,10 +170,14 @@ int main(int argc, char* argv[])
 
         const DuplicateFinder finder;
         std::vector<std::string> findWarnings;
+        DedupOptions dedupOptions;
+        dedupOptions.threadCount = options.threadCount;
         DedupResult result;
         result.scanDir = options.scanDir;
         result.scannedFileCount = files.size();
-        result.groups = finder.findDuplicates(files, &findWarnings);
+        CancelToken cancelToken;
+        ActiveCancelScope cancelScope(cancelToken);
+        result.groups = finder.findDuplicates(files, &findWarnings, dedupOptions, &cancelToken);
         printWarnings(findWarnings);
 
         std::cout << "扫描目录: " << result.scanDir.u8string() << '\n';
@@ -147,6 +199,11 @@ int main(int argc, char* argv[])
                 return 1;
             }
         }
+    }
+    catch (const OperationCancelled&)
+    {
+        std::cerr << "已取消。\n";
+        return 130;
     }
     catch (const std::exception& ex)
     {

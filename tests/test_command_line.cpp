@@ -68,6 +68,15 @@ int main()
     CHECK(loadOnly.scanDir.empty());
     CHECK(loadOnly.dryRun);
 
+    // --threads：0/省略为自动，1~64 显式
+    const CommandLineOptions defaultThreads = parseArgs({ "--dir", "data" });
+    CHECK(defaultThreads.threadCount == 0);
+    const CommandLineOptions autoThreads = parseArgs({ "--dir", "data", "--threads", "0" });
+    CHECK(autoThreads.threadCount == 0);
+    const CommandLineOptions fixedThreads = parseArgs({ "--dir", "data", "--threads", "4" });
+    CHECK(fixedThreads.threadCount == 4);
+    CHECK(CommandLine::helpText().find("--threads") != std::string::npos);
+
     // --help 优先，即使其余参数非法
     const CommandLineOptions helpFirst = parseArgs({ "--help", "--unknown" });
     CHECK(helpFirst.showHelp);
@@ -90,6 +99,11 @@ int main()
     CHECK(throwsInvalid([] { (void)parseArgs({ "--load", "r.txt", "--save", "s.txt" }); }));
     CHECK(throwsInvalid([] { (void)parseArgs({ "--load", "r.txt", "--move", "m" }); }));
     CHECK(throwsInvalid([] { (void)parseArgs({ "--load", "r1.txt", "--load", "r2.txt" }); }));
+    CHECK(throwsInvalid([] { (void)parseArgs({ "--dir", "a", "--threads", "abc" }); }));
+    CHECK(throwsInvalid([] { (void)parseArgs({ "--dir", "a", "--threads", "65" }); }));
+    CHECK(throwsInvalid([] { (void)parseArgs({ "--dir", "a", "--threads", "-1" }); }));
+    CHECK(throwsInvalid([] { (void)parseArgs({ "--dir", "a", "--threads", "2", "--threads", "3" }); }));
+    CHECK(throwsInvalid([] { (void)parseArgs({ "--load", "r.txt", "--threads", "2" }); }));
 
     return test::finish("test_command_line");
 }

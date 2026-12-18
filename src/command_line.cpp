@@ -1,14 +1,33 @@
 ﻿// command_line.cpp
 #include "command_line.h"
 
+#include <charconv>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <system_error>
+
+#include "dedup_options.h"
 
 namespace
 {
     bool looksLikeOption(const std::string& text)
     {
         return text.size() > 1 && text.front() == '-';
+    }
+
+    std::size_t parseThreadCount(const std::string& text, const std::string& optionName)
+    {
+        std::uintmax_t value = 0;
+        const char* begin = text.data();
+        const char* end = begin + text.size();
+        const std::from_chars_result res = std::from_chars(begin, end, value);
+        if (res.ec != std::errc() || res.ptr != end || value > kMaxThreadCount)
+        {
+            throw std::invalid_argument("选项 " + optionName + " 需要 0~" + std::to_string(kMaxThreadCount) +
+                                        " 的整数（0 表示自动）: " + text);
+        }
+        return static_cast<std::size_t>(value);
     }
 
     // 取选项后面的那个参数值；缺值、空值或下一个参数是选项时报错
@@ -51,6 +70,7 @@ CommandLineOptions CommandLine::parse(int argc, char* argv[]) const
     bool sawMove = false;
     bool sawSave = false;
     bool sawLoad = false;
+    bool sawThreads = false;
     bool sawDryRun = false;
 
     for (int i = 1; i < argc; ++i)
@@ -93,6 +113,15 @@ CommandLineOptions CommandLine::parse(int argc, char* argv[]) const
             options.loadPath = requireValue(argc, argv, i, arg);
             sawLoad = true;
         }
+        else if (arg == "--threads")
+        {
+            if (sawThreads)
+            {
+                throw std::invalid_argument("--threads 只能指定一次");
+            }
+            options.threadCount = parseThreadCount(requireValue(argc, argv, i, arg), arg);
+            sawThreads = true;
+        }
         else if (arg == "--dry-run")
         {
             sawDryRun = true;
@@ -118,6 +147,10 @@ CommandLineOptions CommandLine::parse(int argc, char* argv[]) const
         {
             throw std::invalid_argument("--move 不能与 --load 同时使用");
         }
+        if (sawThreads)
+        {
+            throw std::invalid_argument("--threads 不能与 --load 同时使用");
+        }
         options.dryRun = true;
         return options;
     }
@@ -137,7 +170,7 @@ std::string CommandLine::helpText()
 {
     return
         "用法:\n"
-        "  FileDeduper --dir <目录> [--dry-run] [--save <结果文件>] [--move <备份目录>]\n"
+        "  FileDeduper --dir <目录> [--dry-run] [--threads <N>] [--save <结果文件>] [--move <备份目录>]\n"
         "  FileDeduper --load <结果文件>\n"
         "  FileDeduper --help\n"
         "\n"
@@ -145,6 +178,7 @@ std::string CommandLine::helpText()
         "  --dir <目录>        要扫描的目录（--load 时不需要）\n"
         "  --dry-run           只预览结果，不改动任何文件（默认行为）；\n"
         "                      与 --move 同时给出时只打印将移动的文件，不实际移动\n"
+        "  --threads <N>       并行工作线程数（1~64）；0 或省略 = 自动（硬件线程数，上限 8）\n"
         "  --move <备份目录>   把每组中除第一个以外的副本移动到该目录；\n"
         "                      保留相对扫描目录的路径，重名自动加序号，不覆盖已有文件\n"
         "  --save <结果文件>   把本次扫描结果保存到文件，之后可用 --load 直接查看\n"
@@ -152,7 +186,8 @@ std::string CommandLine::helpText()
         "  --help, -h          显示本帮助并退出\n"
         "\n"
         "退出码:\n"
-        "  0  成功\n"
-        "  1  运行错误（目录不存在、文件读取/移动失败等）\n"
-        "  2  命令行参数错误\n";
+        "  0    成功\n"
+        "  1    运行错误（目录不存在、文件读取/移动失败等）\n"
+        "  2    命令行参数错误\n"
+        "  130  操作被取消\n";
 }

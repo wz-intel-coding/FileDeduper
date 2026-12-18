@@ -1,6 +1,7 @@
 ﻿// command_line.h
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -12,6 +13,7 @@ struct CommandLineOptions
     std::optional<std::filesystem::path> moveDir;   // --move <备份目录>
     std::optional<std::filesystem::path> savePath;  // --save <结果文件>
     std::optional<std::filesystem::path> loadPath;  // --load <结果文件>
+    std::size_t threadCount = 0;                    // --threads <N>，0 = 自动
     bool dryRun = true;                             // true = 只预览，不改动磁盘
     bool showHelp = false;                          // --help / -h
 };

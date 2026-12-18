@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "dedup_options.h"
 #include "file_entry.h"
 
 // 一组"大小相同、可能重复"的文件
@@ -29,10 +30,16 @@ public:
     // 组按大小升序排列；组内文件顺序不保证。
     std::vector<FileGroup> groupBySize(const std::vector<FileEntry>& files) const;
 
-    // 完整判定：大小相同 -> 哈希相同 -> 逐字节确认，返回所有真正的重复组。
-    // 组编号从 1 开始；不修改传入的 files。
-    // 单个文件读取/比较失败时跳过该文件并继续，不中断整体；
-    // 若提供 warnings，每条跳过原因会追加到 *warnings。
+    // 完整判定：大小相同 -> 快速指纹（大文件首尾采样）-> 全量哈希 -> 逐字节确认，
+    // 返回所有真正的重复组。组编号从 1 开始；不修改传入的 files。
+    // - 线程数由 options.threadCount 控制（0 = 自动，上限 8）；结果顺序与线程数无关。
+    // - 单个文件读取/比较失败时跳过该文件并继续，不中断整体；
+    //   若提供 warnings，每条跳过原因会追加到 *warnings（顺序确定）。
+    // - 若 cancel 非空且被取消，抛出 OperationCancelled。
+    // - 若提供 progress，会收到各阶段进度与最终 Completed 事件（内部已串行化）。
     std::vector<DuplicateGroup> findDuplicates(const std::vector<FileEntry>& files,
-                                               std::vector<std::string>* warnings = nullptr) const;
+                                               std::vector<std::string>* warnings = nullptr,
+                                               const DedupOptions& options = {},
+                                               const CancelToken* cancel = nullptr,
+                                               const ProgressCallback& progress = nullptr) const;
 };
