@@ -119,10 +119,14 @@ def main() -> int:
     if deploy_result.returncode != 0:
         raise SystemExit("windeployqt 执行失败，已中止打包。")
 
-    print("[4/5] 复制 README 与许可")
+    print("[4/5] 复制 README、图标与许可")
     readme = root / "README.md"
     if readme.exists():
         shutil.copy2(readme, staging_dir / "README.md")
+    icon_png = root / "resources" / "app.png"
+    if icon_png.exists():
+        (staging_dir / "resources").mkdir(exist_ok=True)
+        shutil.copy2(icon_png, staging_dir / "resources" / "app.png")
     licenses_dir = root / "LICENSES"
     if licenses_dir.exists():
         copy_tree_contents(licenses_dir, staging_dir / "LICENSES")
