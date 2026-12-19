@@ -76,8 +76,8 @@ if(FILEDEDUPER_BUILD_GUI)
     endif()
 endif()
 
-# 单元测试：ctest --test-dir build -C Debug --output-on-failure
+# 单元测试（仅当本地存在 tests/ 开发目录时接入；公开仓库只保留纯净源码）
 include(CTest)
-if(BUILD_TESTING)
+if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt")
     add_subdirectory(tests)
 endif()

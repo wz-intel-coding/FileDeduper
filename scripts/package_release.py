@@ -8,8 +8,8 @@
 步骤：
 1. 调用 cmake --build 构建 Release（可用 --no-build 跳过）
 2. 复制 FileDeduperGui.exe 与 FileDeduper.exe 到临时打包目录
-3. 调用 windeployqt 复制 Qt 开源运行库与平台插件
-4. 复制 README / CHANGELOG / docs / LICENSES
+3. 调用 windeployqt 复制 Qt 开源运行库、平台插件与中文翻译
+4. 复制 README / LICENSES
 5. 生成 dist/FileDeduper-<version>-win64.zip 及 .sha256
 """
 
@@ -119,14 +119,10 @@ def main() -> int:
     if deploy_result.returncode != 0:
         raise SystemExit("windeployqt 执行失败，已中止打包。")
 
-    print("[4/5] 复制文档与许可")
-    for name in ("README.md", "CHANGELOG.md"):
-        source = root / name
-        if source.exists():
-            shutil.copy2(source, staging_dir / name)
-    docs_dir = root / "docs"
-    if docs_dir.exists():
-        copy_tree_contents(docs_dir, staging_dir / "docs")
+    print("[4/5] 复制 README 与许可")
+    readme = root / "README.md"
+    if readme.exists():
+        shutil.copy2(readme, staging_dir / "README.md")
     licenses_dir = root / "LICENSES"
     if licenses_dir.exists():
         copy_tree_contents(licenses_dir, staging_dir / "LICENSES")
